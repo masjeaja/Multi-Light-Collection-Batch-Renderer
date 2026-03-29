@@ -1,0 +1,1582 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Multi-Light Collection Batch Renderer</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&family=Poppins:wght@400;600;700;800&family=Syne:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #111111;
+    --surface: #1e1e1e;
+    --surface2: #2a2a2a;
+    --surface3: #3a3a3a;
+    --border: #3a3a3a;
+    --border2: #4a4a4a;
+    --accent: #A0D585;
+    --accent3: #f0f0f0;
+    --green: #A0D585;
+    --red: #A0D585;
+    --orange: #FFA95A;
+    --text: #f0f0f0;
+    --muted: #888888;
+    --bl-bg: #111111;
+    --bl-panel: #1e1e1e;
+    --bl-header: #3a3a3a;
+    --bl-active: #3a3a3a;
+    --bl-check: #A0D585;
+    --bl-text: #f0f0f0;
+    --bl-muted: #888888;
+    --bl-border: #0d0d0d;
+    --bl-highlight: #A0D585;
+  }
+  body.light-mode {
+    --bg: #f0f0f0;
+    --surface: #e0e0e0;
+    --surface2: #d0d0d0;
+    --surface3: #c0c0c0;
+    --border: #c0c0c0;
+    --border2: #aaaaaa;
+    --accent: #2F6B3F;
+    --accent3: #111111;
+    --orange: #E8853A;
+    --text: #111111;
+    --muted: #555555;
+    --bl-bg: #e0e0e0;
+    --bl-panel: #d0d0d0;
+    --bl-header: #c0c0c0;
+    --bl-active: #2F6B3F;
+    --bl-check: #2F6B3F;
+    --bl-text: #111111;
+    --bl-muted: #555555;
+    --bl-border: #c0c0c0;
+    --bl-highlight: #2F6B3F;
+  }
+  body.light-mode::before { opacity:0.08; }
+
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { background:var(--bg); color:var(--text); font-family:'Poppins',sans-serif; min-height:100vh; overflow-x:hidden; transition:background .3s, color .3s; }
+  body::before {
+    content:''; position:fixed; inset:0;
+    background-image: linear-gradient(var(--border) 1px,transparent 1px), linear-gradient(90deg,var(--border) 1px,transparent 1px);
+    background-size:48px 48px; opacity:0.25; pointer-events:none; z-index:0;
+  }
+  .wrap { position:relative; z-index:1; max-width:960px; margin:0 auto; padding:60px 24px 100px; }
+
+  header { margin-bottom:56px; }
+  .tag { font-family:'Space Mono',monospace; font-size:11px; letter-spacing:.18em; color:var(--accent); text-transform:uppercase; margin-bottom:16px; display:flex; align-items:center; gap:10px; }
+  .tag::before { content:''; width:28px; height:1px; background:var(--accent); }
+  .header-row { display:flex; align-items:flex-start; justify-content:space-between; gap:24px; flex-wrap:wrap; }
+  h1 { font-family:'Syne',sans-serif; font-size:clamp(2.2rem,5.5vw,3.6rem); font-weight:800; line-height:1.05; letter-spacing:-.03em; }
+  h1 span { color:var(--accent); }
+  .je-badge { font-family:'Space Mono',monospace; font-size:11px; letter-spacing:.12em; background:rgba(255,169,90,.1); border:1px solid rgba(255,169,90,.5); color:var(--orange); padding:6px 14px; border-radius:3px; white-space:nowrap; align-self:center; margin-top:0; }
+  .subtitle { font-family:'Syne',sans-serif; margin-top:14px; color:var(--muted); font-size:.92rem; font-weight:400; max-width:520px; line-height:1.75; }
+
+  .theme-toggle { display:flex; gap:6px; margin-top:0; }
+  .theme-btn { font-family:'Space Mono',monospace; font-size:10px; letter-spacing:.12em; text-transform:uppercase; padding:7px 18px; border-radius:3px; border:1px solid var(--border); background:var(--surface); color:var(--muted); cursor:pointer; transition:all .2s; display:flex; align-items:center; gap:7px; }
+  .theme-btn:hover { color:var(--text); border-color:var(--border2); }
+  .theme-btn.active { background:rgba(160,213,133,.1); border-color:rgba(160,213,133,.4); color:var(--accent); }
+  .theme-btn .tb-dot { width:8px; height:8px; border-radius:50%; flex-shrink:0; }
+  .theme-btn.dark-btn .tb-dot { background:#111214; border:1px solid #2d4263; }
+  .theme-btn.light-btn .tb-dot { background:#ecdbba; border:1px solid #b89e6e; }
+  body.light-mode .theme-btn.dark-btn { background:var(--surface); color:var(--muted); border-color:var(--border); }
+  body.light-mode .theme-btn.light-btn { background:rgba(47,107,63,.1); border-color:rgba(47,107,63,.4); color:var(--accent); }
+
+  .nav { display:flex; gap:4px; border-bottom:1px solid var(--border); margin-bottom:48px; flex-wrap:wrap; }
+  .nav-btn { font-family:'Space Mono',monospace; font-size:11px; letter-spacing:.1em; text-transform:uppercase; padding:10px 16px; background:none; border:none; border-bottom:2px solid transparent; color:var(--muted); cursor:pointer; transition:color .2s,border-color .2s; margin-bottom:-1px; -webkit-tap-highlight-color:transparent; touch-action:manipulation; }
+  .nav-btn:hover { color:var(--text); }
+  .nav-btn.active { color:var(--accent); border-bottom-color:var(--accent); }
+
+  .section { display:none; }
+  .section.active { display:block; animation:fadeUp .35s ease forwards; }
+  @keyframes fadeUp { from{opacity:0;transform:translateY(10px)} to{opacity:1;transform:translateY(0)} }
+
+  .section-label { font-family:'Space Mono',monospace; font-size:10px; letter-spacing:.2em; text-transform:uppercase; color:var(--muted); margin-bottom:20px; display:flex; align-items:center; gap:10px; }
+  .section-label::after { content:''; flex:1; height:1px; background:var(--border); }
+
+  .card { background:var(--surface); border:1px solid var(--border); border-radius:4px; padding:24px 28px; margin-bottom:12px; transition:border-color .2s; }
+  .card:hover { border-color:var(--border2); }
+  .card-header { display:flex; align-items:flex-start; gap:16px; margin-bottom:10px; }
+  .step-num { font-family:'Space Mono',monospace; font-size:11px; color:var(--orange); background:rgba(255,169,90,.1); border:1px solid rgba(255,169,90,.3); padding:4px 10px; border-radius:2px; white-space:nowrap; margin-top:3px; }
+  .card h3 { font-size:1rem; font-weight:600; margin-bottom:6px; }
+  .card p { color:var(--muted); font-size:.88rem; line-height:1.75; font-weight:400; }
+
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:14px; }
+  @media(max-width:600px){ .grid2{ grid-template-columns:1fr; } }
+  .feat-card { background:var(--surface); border:1px solid var(--border); border-radius:4px; padding:20px; transition:border-color .2s,background .2s; }
+  .feat-card:hover { border-color:var(--border2); background:var(--surface2); }
+  .feat-icon { font-size:22px; margin-bottom:10px; }
+  .feat-card h4 { font-size:.93rem; font-weight:600; margin-bottom:6px; }
+  .feat-card p { font-size:.82rem; color:var(--muted); line-height:1.65; font-weight:400; }
+
+  kbd { font-family:'Space Mono',monospace; font-size:12px; background:var(--surface2); border:1px solid var(--border); border-bottom:2px solid var(--border); padding:3px 9px; border-radius:3px; color:var(--accent3); }
+  code { font-family:'Space Mono',monospace; font-size:.82em; color:var(--accent3); background:rgba(255,255,255,.06); padding:1px 6px; border-radius:2px; }
+  body.light-mode code { background:rgba(0,0,0,.07); }
+
+  .accordion { margin-bottom:8px; border:1px solid var(--border); border-radius:4px; overflow:hidden; }
+  .accordion-btn { width:100%; background:var(--surface); border:none; padding:17px 22px; display:flex; justify-content:space-between; align-items:center; cursor:pointer; font-family:'Poppins',sans-serif; font-size:.92rem; font-weight:600; color:var(--text); text-align:left; transition:background .2s; -webkit-tap-highlight-color:transparent; touch-action:manipulation; }
+  .accordion-btn:hover { background:var(--surface2); }
+  .accordion-chevron { font-size:11px; color:var(--muted); transition:transform .25s; flex-shrink:0; }
+  .accordion.open .accordion-chevron { transform:rotate(180deg); }
+  .accordion-body { max-height:0; overflow:hidden; transition:max-height .3s ease,padding .3s; background:var(--surface2); font-size:.87rem; color:var(--muted); line-height:1.75; font-weight:400; }
+  .accordion.open .accordion-body { max-height:600px; padding:16px 22px 20px; }
+
+  /* Blender simulator */
+  .bl-sidebar { background:var(--bl-bg); border:1px solid #0a0a0c; border-radius:3px; overflow:hidden; font-family:'Space Mono',monospace; box-shadow:0 8px 32px rgba(0,0,0,.5); user-select:none; }
+  .bl-inner { display:flex; position:relative; min-height:360px; }
+  .bl-content { flex:1; padding:5px; overflow:hidden; }
+  .bl-tab-col { display:flex; flex-direction:column; background:var(--bl-panel); border-left:1px solid var(--bl-border); width:22px; }
+  .bl-tab-btn { writing-mode:vertical-rl; text-orientation:mixed; transform:rotate(180deg); font-size:9px; letter-spacing:.12em; text-transform:uppercase; padding:10px 4px; cursor:pointer; color:var(--bl-muted); background:none; border:none; transition:color .15s,background .15s; font-family:'Space Mono',monospace; border-bottom:1px solid var(--bl-border); white-space:nowrap; overflow:hidden; }
+  .bl-tab-btn:hover { color:var(--bl-text); background:rgba(255,255,255,.05); }
+  .bl-tab-btn.active { color:var(--bl-text); background:var(--bl-bg); }
+
+  .bl-sec { margin-bottom:2px; }
+  .bl-sec-head { display:flex; align-items:center; gap:6px; padding:5px 5px; cursor:pointer; border-radius:2px; transition:background .15s; font-size:11px; color:var(--bl-text); font-weight:700; letter-spacing:.03em; }
+  .bl-sec-head:hover { background:rgba(255,255,255,.06); }
+  .bl-sub-head { display:flex; align-items:center; gap:5px; padding:4px 4px 4px 14px; cursor:pointer; border-radius:2px; transition:background .15s; font-size:10px; color:var(--bl-muted); }
+  .bl-sub-head:hover { background:rgba(255,255,255,.04); }
+  .bl-row { display:flex; align-items:center; gap:7px; padding:4px 6px 4px 24px; border-radius:2px; cursor:pointer; transition:background .15s; font-size:11px; color:var(--bl-text); }
+  .bl-row:hover { background:rgba(255,255,255,.05); }
+  .bl-row.on { background:rgba(160,213,133,.12); }
+  .bl-cb { width:14px; height:14px; flex-shrink:0; background:var(--bl-panel); border:1px solid var(--bl-border); border-radius:2px; display:flex; align-items:center; justify-content:center; transition:background .15s,border-color .15s; }
+  .bl-row.on .bl-cb { background:var(--bl-check); border-color:var(--bl-check); }
+  .bl-cb-tick { color:var(--bl-bg); font-size:9px; line-height:1; opacity:0; transition:opacity .15s; }
+  .bl-row.on .bl-cb-tick { opacity:1; }
+  .bl-row-name { flex:1; }
+  .bl-row-name.hl { color:var(--bl-highlight); font-weight:700; }
+
+  .bl-panel-block { margin-top:3px; border-top:1px solid var(--bl-border); }
+  .bl-panel-head { display:flex; align-items:center; justify-content:space-between; padding:6px 8px; background:var(--bl-panel); font-size:11px; font-weight:700; color:var(--bl-text); letter-spacing:.04em; }
+  .bl-panel-body { padding:7px 8px; }
+  .bl-box { background:var(--bl-panel); border:1px solid var(--bl-border); border-radius:2px; padding:6px 8px; margin-bottom:4px; font-size:10px; color:var(--bl-text); }
+  .bl-box-label { font-size:9px; color:var(--bl-muted); margin-bottom:4px; }
+  .bl-row2 { display:flex; gap:4px; margin-bottom:4px; }
+  .bl-field { flex:1; background:var(--bl-bg); border:1px solid var(--bl-border); border-radius:2px; padding:3px 6px; font-size:10px; color:var(--bl-text); font-family:'Space Mono',monospace; }
+  .bl-btn { display:flex; align-items:center; justify-content:center; gap:6px; background:var(--bl-panel); border:1px solid var(--bl-border); padding:6px 10px; border-radius:2px; font-size:10px; color:var(--bl-text); cursor:default; font-family:'Space Mono',monospace; width:100%; margin-bottom:4px; transition:background .15s; }
+  .bl-btn:hover { background:var(--bl-header); }
+  .bl-btn.primary { background:var(--bl-active); border-color:var(--bl-border); }
+  .bl-btn.render { background:var(--bl-header); border-color:var(--bl-border); font-weight:700; letter-spacing:.08em; font-size:11px; padding:10px; }
+  .bl-toggle { display:flex; align-items:center; gap:6px; background:var(--bl-bg); border:1px solid var(--bl-border); border-radius:2px; padding:4px 8px; font-size:10px; color:var(--bl-text); margin-bottom:4px; }
+  .bl-toggle-check { width:12px; height:12px; border:1px solid var(--bl-border); border-radius:2px; background:var(--bl-check); display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+  .bl-toggle-check.off { background:var(--bl-panel); }
+  .bl-info { display:flex; align-items:center; gap:6px; background:var(--bl-bg); border:1px solid var(--bl-border); border-radius:2px; padding:4px 8px; font-size:9px; color:var(--bl-muted); }
+
+  .sim-label { font-family:'Space Mono',monospace; font-size:10px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); margin-bottom:10px; display:flex; align-items:center; gap:8px; }
+  .dot-live { width:6px; height:6px; border-radius:50%; background:var(--orange); animation:pulse 2s infinite; flex-shrink:0; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+
+  /* Render flow diagram */
+  .flow-wrap { background:var(--surface); border:1px solid var(--border); border-radius:4px; padding:24px; margin-bottom:14px; }
+  .flow-row { display:flex; align-items:stretch; gap:0; margin-bottom:8px; flex-wrap:wrap; row-gap:8px; }
+  .flow-node { background:var(--surface2); border:1px solid var(--border2); border-radius:4px; padding:10px 14px; font-family:'Space Mono',monospace; font-size:11px; color:var(--text); text-align:center; min-width:110px; flex:1; }
+  .flow-node.active { border-color:var(--accent); color:var(--accent); background:rgba(160,213,133,.08); }
+  .flow-node.holdout { border-color:#555; color:var(--muted); background:rgba(0,0,0,.2); text-decoration:line-through; }
+  .flow-node.hidden { border-color:#333; color:#444; background:rgba(0,0,0,.3); opacity:.5; }
+  .flow-arrow { display:flex; align-items:center; padding:0 8px; color:var(--border2); font-size:16px; flex-shrink:0; }
+  .flow-arrow.accent { color:var(--accent); }
+  .flow-label { font-family:'Space Mono',monospace; font-size:9px; letter-spacing:.1em; text-transform:uppercase; color:var(--muted); margin-bottom:8px; }
+
+  /* Shortcut table */
+  .shortcut-table { width:100%; border-collapse:collapse; font-size:.87rem; }
+  .shortcut-table tr { border-bottom:1px solid var(--border); transition:background .15s; }
+  .shortcut-table tr:hover { background:var(--surface2); }
+  .shortcut-table tr:last-child { border-bottom:none; }
+  .shortcut-table td { padding:13px 20px; color:var(--muted); }
+  .shortcut-table td:first-child { width:160px; min-width:160px; white-space:nowrap; color:var(--text); }
+
+  /* Output tree */
+  .output-tree { background:var(--surface2); border:1px solid var(--border); border-radius:4px; padding:14px 18px; font-family:'Space Mono',monospace; font-size:12px; line-height:2; color:var(--muted); margin-bottom:12px; }
+  .output-tree .folder { color:var(--accent3); font-weight:700; }
+  .output-tree .file { color:var(--accent); }
+  .output-tree .dim { opacity:.5; }
+
+  footer { margin-top:80px; padding-top:24px; border-top:1px solid var(--border); display:flex; justify-content:space-between; font-family:'Space Mono',monospace; font-size:11px; color:var(--muted); flex-wrap:wrap; gap:8px; }
+  .dot-f { display:inline-block; width:6px; height:6px; border-radius:50%; background:var(--orange); margin-right:6px; animation:pulse 2s infinite; }
+
+  /* Status Panel Accordion */
+  .sp-acc { border-bottom:1px solid var(--border); }
+  .sp-acc-head { display:flex; align-items:center; gap:10px; padding:13px 16px; cursor:pointer; transition:background .15s; user-select:none; -webkit-tap-highlight-color:transparent; }
+  .sp-acc-head:hover { background:rgba(255,255,255,.04); }
+  .sp-acc.open .sp-acc-head { background:rgba(160,213,133,.07); }
+  .sp-acc-icon { font-size:17px; flex-shrink:0; }
+  .sp-acc-title { flex:1; font-size:.88rem; font-weight:600; color:var(--muted); transition:color .15s; }
+  .sp-acc.open .sp-acc-title { color:var(--accent); }
+  .sp-acc-chevron { font-size:10px; color:var(--muted); transition:transform .25s; flex-shrink:0; }
+  .sp-acc.open .sp-acc-chevron { transform:rotate(180deg); color:var(--accent); }
+  .sp-acc-body { max-height:0; overflow:hidden; transition:max-height .3s ease, padding .3s; font-size:.78rem; color:var(--muted); line-height:1.7; padding:0 16px 0 43px; background:rgba(160,213,133,.04); }
+  .sp-acc.open .sp-acc-body { max-height:200px; padding:0 16px 14px 43px; }
+
+  @media(max-width:700px){
+    .panel-grid { grid-template-columns:1fr !important; }
+    .panel-col-sim { order:1; }
+    .panel-col-info { order:2; }
+  }
+
+  /* ── FILE TREE ── */
+  .tree-wrap { background:var(--surface); border:1px solid var(--border); border-radius:4px; overflow:hidden; margin-bottom:12px; }
+  .tree-header { font-family:'Space Mono',monospace; font-size:11px; color:var(--muted); padding:12px 16px; border-bottom:1px solid var(--border); background:var(--surface2); letter-spacing:.06em; }
+  .tree { padding:10px 8px; }
+  .tree-item { display:flex; align-items:center; gap:4px; padding:5px 8px; border-radius:3px; font-family:'Space Mono',monospace; font-size:11px; color:var(--muted); transition:background .15s; }
+  .tree-item.clickable { cursor:pointer; }
+  .tree-item.clickable:hover { background:var(--surface2); color:var(--text); }
+  .tree-item.selected { background:rgba(160,213,133,.1); color:var(--text); }
+  .tree-indent { width:16px; flex-shrink:0; }
+  .tree-connector { width:20px; flex-shrink:0; color:var(--border2); }
+  .tree-icon { font-size:13px; flex-shrink:0; }
+  .tree-name { font-size:11px; }
+  .tree-name.zip { color:var(--accent); }
+  .tree-name.folder { color:var(--accent3); }
+  .tree-name.py { color:var(--orange); }
+  .tree-name.init { color:#a888f5; }
+  .tree-badge { font-size:9px; letter-spacing:.1em; padding:2px 7px; border-radius:2px; font-family:'Space Mono',monospace; margin-left:auto; flex-shrink:0; }
+  .badge-main   { background:rgba(160,213,133,.12); color:var(--accent); border:1px solid rgba(160,213,133,.3); }
+  .badge-module { background:rgba(255,255,255,.05); color:var(--muted); border:1px solid var(--border); }
+  .badge-focus  { background:rgba(160,213,133,.18); color:var(--accent); border:1px solid rgba(160,213,133,.5); font-weight:700; }
+  .file-detail-card { background:var(--surface); border:1px solid var(--accent3); border-radius:4px; padding:20px 24px; margin-bottom:12px; display:none; }
+  .file-detail-label { font-family:'Space Mono',monospace; font-size:10px; color:var(--accent3); letter-spacing:.1em; text-transform:uppercase; margin-bottom:10px; }
+  .file-detail-card h3 { font-size:1rem; font-weight:600; margin-bottom:8px; }
+  .file-detail-card p { color:var(--muted); font-size:.87rem; line-height:1.75; font-weight:400; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="tag">Blender Addon · Documentation</div>
+    <div class="header-row">
+      <div>
+        <h1>Multi-Light<br>Collection Batch <span>Renderer</span></h1>
+        <div style="display:flex; align-items:center; gap:6px; margin-top:14px; flex-wrap:wrap;">
+          <div class="je-badge">JE ADD-ON · GUIDE</div>
+          <button class="theme-btn dark-btn active" id="theme-dark" onclick="setTheme('dark')">
+            <span class="tb-dot"></span>DARK
+          </button>
+          <button class="theme-btn light-btn" id="theme-light" onclick="setTheme('light')">
+            <span class="tb-dot"></span>LIGHT
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <nav class="nav">
+    <button class="nav-btn active" data-tab="start">Quick Start</button>
+    <button class="nav-btn" data-tab="panel">Panel</button>
+    <button class="nav-btn" data-tab="flow">Render Flow</button>
+    <button class="nav-btn" data-tab="shortcut">Shortcut</button>
+    <button class="nav-btn" data-tab="structure">Addon Structure</button>
+    <button class="nav-btn" data-tab="videos">Tutorial</button>
+    <button class="nav-btn" data-tab="faq">FAQ</button>
+  </nav>
+
+  <!-- ══ TAB: QUICK START ══ -->
+  <div class="section active" id="tab-start">
+    <div class="section-label">Cara Menggunakan Multi-Light Collection Batch Renderer</div>
+
+    <div class="card">
+      <div class="card-header">
+        <div class="step-num">01</div>
+        <div>
+          <h3>Aktifkan Panel di Panel Visibility</h3>
+          <p>Tekan <kbd>N</kbd> → tab <kbd>JE</kbd> → buka <strong>Panel Visibility → Rendering</strong>, centang <strong>Multi-Light Collection Batch Renderer</strong>. Panel muncul di bawahnya.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div class="step-num">02</div>
+        <div>
+          <h3>Siapkan Collection di Scene</h3>
+          <p>Addon akan otomatis mendeteksi semua <strong>mesh-dominant collection</strong> di scene — collection yang lebih dari 50% isinya adalah objek bertipe <code>MESH</code>. Tidak perlu struktur hierarki khusus. Contoh:</p>
+        </div>
+      </div>
+      <div style="margin-top:14px; display:flex; flex-direction:column; gap:6px;">
+
+        <!-- CHICKEN -->
+        <div style="display:flex; align-items:center; gap:10px; background:rgba(160,213,133,.07); border:1px solid rgba(160,213,133,.25); border-radius:4px; padding:10px 14px;">
+          <span style="font-size:16px; flex-shrink:0;">📁</span>
+          <span style="font-family:'Space Mono',monospace; font-size:12px; font-weight:700; color:var(--text); flex:1;">CHICKEN</span>
+          <div style="display:flex; align-items:center; gap:8px; width:220px; flex-shrink:0;">
+            <span style="font-family:'Space Mono',monospace; font-size:9px; letter-spacing:.1em; background:rgba(160,213,133,.15); border:1px solid rgba(160,213,133,.4); color:var(--accent); padding:3px 0; border-radius:2px; white-space:nowrap; width:64px; text-align:center;">MESH ✓</span>
+            <span style="font-family:'Space Mono',monospace; font-size:9px; color:var(--accent); letter-spacing:.06em; white-space:nowrap;">→ muncul di Add</span>
+          </div>
+        </div>
+        <!-- CHICKEN sub-lighting -->
+        <div style="display:flex; align-items:center; gap:10px; background:rgba(255,200,50,.03); border:1px solid rgba(255,200,50,.12); border-radius:4px; padding:7px 14px 7px 36px;">
+          <span style="font-size:13px; flex-shrink:0;">📁</span>
+          <span style="font-family:'Space Mono',monospace; font-size:11px; color:var(--muted); flex:1;">CHICKEN_light</span>
+          <div style="display:flex; align-items:center; gap:8px; width:220px; flex-shrink:0;">
+            <span style="font-family:'Space Mono',monospace; font-size:9px; letter-spacing:.1em; background:rgba(255,200,50,.1); border:1px solid rgba(255,200,50,.3); color:#f0c040; padding:3px 0; border-radius:2px; white-space:nowrap; width:64px; text-align:center;">LIGHT</span>
+            <span style="font-family:'Space Mono',monospace; font-size:9px; color:#f0c040; letter-spacing:.06em; white-space:nowrap;">→ lighting milik ini</span>
+          </div>
+        </div>
+
+        <!-- COW -->
+        <div style="display:flex; align-items:center; gap:10px; background:rgba(160,213,133,.07); border:1px solid rgba(160,213,133,.25); border-radius:4px; padding:10px 14px;">
+          <span style="font-size:16px; flex-shrink:0;">📁</span>
+          <span style="font-family:'Space Mono',monospace; font-size:12px; font-weight:700; color:var(--text); flex:1;">COW</span>
+          <div style="display:flex; align-items:center; gap:8px; width:220px; flex-shrink:0;">
+            <span style="font-family:'Space Mono',monospace; font-size:9px; letter-spacing:.1em; background:rgba(160,213,133,.15); border:1px solid rgba(160,213,133,.4); color:var(--accent); padding:3px 0; border-radius:2px; white-space:nowrap; width:64px; text-align:center;">MESH ✓</span>
+            <span style="font-family:'Space Mono',monospace; font-size:9px; color:var(--accent); letter-spacing:.06em; white-space:nowrap;">→ muncul di Add</span>
+          </div>
+        </div>
+        <!-- COW sub-lighting -->
+        <div style="display:flex; align-items:center; gap:10px; background:rgba(255,200,50,.03); border:1px solid rgba(255,200,50,.12); border-radius:4px; padding:7px 14px 7px 36px;">
+          <span style="font-size:13px; flex-shrink:0;">📁</span>
+          <span style="font-family:'Space Mono',monospace; font-size:11px; color:var(--muted); flex:1;">COW_light</span>
+          <div style="display:flex; align-items:center; gap:8px; width:220px; flex-shrink:0;">
+            <span style="font-family:'Space Mono',monospace; font-size:9px; letter-spacing:.1em; background:rgba(255,200,50,.1); border:1px solid rgba(255,200,50,.3); color:#f0c040; padding:3px 0; border-radius:2px; white-space:nowrap; width:64px; text-align:center;">LIGHT</span>
+            <span style="font-family:'Space Mono',monospace; font-size:9px; color:#f0c040; letter-spacing:.06em; white-space:nowrap;">→ lighting milik ini</span>
+          </div>
+        </div>
+
+        <!-- CAMERAS -->
+        <div style="display:flex; align-items:center; gap:10px; background:rgba(255,255,255,.02); border:1px solid var(--border); border-radius:4px; padding:10px 14px; opacity:.6;">
+          <span style="font-size:16px; flex-shrink:0;">📁</span>
+          <span style="font-family:'Space Mono',monospace; font-size:12px; font-weight:700; color:var(--muted); flex:1;">CAMERAS</span>
+          <div style="display:flex; align-items:center; gap:8px; width:220px; flex-shrink:0;">
+            <span style="font-family:'Space Mono',monospace; font-size:9px; letter-spacing:.1em; background:rgba(255,255,255,.05); border:1px solid var(--border2); color:var(--muted); padding:3px 0; border-radius:2px; white-space:nowrap; width:64px; text-align:center;">CAMERA</span>
+            <span style="font-family:'Space Mono',monospace; font-size:9px; color:var(--muted); letter-spacing:.06em; white-space:nowrap;">→ dilewati otomatis</span>
+          </div>
+        </div>
+
+        <!-- Legend -->
+        <div style="display:flex; gap:16px; margin-top:4px; padding:0 2px; flex-wrap:wrap;">
+          <div style="display:flex; align-items:center; gap:6px; font-family:'Space Mono',monospace; font-size:10px; color:var(--muted);">
+            <span style="width:8px; height:8px; border-radius:50%; background:var(--accent); flex-shrink:0;"></span>
+            Akan dirender (mesh-dominant)
+          </div>
+          <div style="display:flex; align-items:center; gap:6px; font-family:'Space Mono',monospace; font-size:10px; color:var(--muted);">
+            <span style="width:8px; height:8px; border-radius:50%; background:#f0c040; flex-shrink:0;"></span>
+            Sub-collection lighting (nama mengandung "light")
+          </div>
+          <div style="display:flex; align-items:center; gap:6px; font-family:'Space Mono',monospace; font-size:10px; color:var(--muted);">
+            <span style="width:8px; height:8px; border-radius:50%; background:var(--border2); flex-shrink:0;"></span>
+            Dilewati otomatis
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div class="step-num">03</div>
+        <div>
+          <h3>Tambah Collection ke Render List</h3>
+          <p>Buka <strong>Collections to Render</strong> di panel → klik <strong>Add</strong>. Pop up muncul menampilkan semua mesh-dominant collection yang belum ada di list. Centang yang ingin dirender → klik <strong>Add</strong>. Collection duplikat otomatis dilewati.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div class="step-num">04</div>
+        <div>
+          <h3>Aktifkan Per-Collection Lighting Setup</h3>
+          <p>Di <strong>Per-Collection Lighting Setup</strong>, aktifkan toggle <strong>Enable Multi-Light Mode</strong>. Saat aktif, addon akan mencari sub-collection di dalam tiap collection yang namanya mengandung kata <code>light</code> dan menjadikannya sebagai lighting khusus untuk collection tersebut.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div class="step-num">05</div>
+        <div>
+          <h3>Set Output Path & Klik RENDER</h3>
+          <p>Buka <strong>Output Path</strong>, pilih folder tujuan. Atur <strong>Render Delay</strong> jika diperlukan. Klik tombol <strong>RENDER</strong> — addon akan memproses tiap collection dengan lighting miliknya masing-masing secara otomatis.</p>
+        </div>
+      </div>
+    </div>
+
+    <div style="margin-top:28px">
+      <div class="section-label">Fitur Utama</div>
+      <div class="grid2">
+        <div class="feat-card">
+          <div class="feat-icon">💡</div>
+          <h4>Per-Collection Lighting</h4>
+          <p>Tiap collection bisa punya lighting sendiri via sub-collection yang namanya mengandung <code>light</code>. Addon otomatis mendeteksi dan menggunakannya saat render collection tersebut.</p>
+        </div>
+        <div class="feat-card">
+          <div class="feat-icon">👁</div>
+          <h4>Isolasi Otomatis</h4>
+          <p>Saat render, hanya collection aktif beserta sub-collection lighting-nya yang visible. Semua collection lain di-hide otomatis dan dikembalikan setelah selesai.</p>
+        </div>
+        <div class="feat-card">
+          <div class="feat-icon">📁</div>
+          <h4>Output Flat</h4>
+          <p>Hasil render disimpan langsung di output path dengan nama file sesuai nama collection — <code>CollectionName.png</code>.</p>
+        </div>
+        <div class="feat-card">
+          <div class="feat-icon">🔄</div>
+          <h4>State Restore</h4>
+          <p>Setelah render selesai atau dibatalkan, semua visibility, filepath, dan render settings dikembalikan ke kondisi semula.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ TAB: PANEL ══ -->
+  <div class="section" id="tab-panel">
+    <div class="section-label">Isi Panel</div>
+
+    <div class="panel-grid" style="display:grid; grid-template-columns:1fr 1.1fr; gap:16px; margin-bottom:20px; align-items:start;">
+      <!-- Blender panel mockup -->
+      <div class="panel-col-sim">
+        <div class="sim-label"><span class="dot-live"></span>JE · PANEL</div>
+        <div class="bl-sidebar">
+          <div class="bl-inner">
+            <div class="bl-content">
+              <div class="bl-panel-block" style="border-top:none;">
+                <div class="bl-panel-head">
+                  <span style="color:var(--bl-text)">▼ Multi-Light Collection Batch Renderer</span>
+                  <span style="font-size:9px;color:var(--bl-muted)">⋮⋮⋮</span>
+                </div>
+                <div class="bl-panel-body">
+
+                  <!-- Render Settings (static, always open) -->
+                  <div class="bl-box" style="margin-bottom:4px;">
+                    <div style="font-size:10px; color:var(--bl-text); display:flex; align-items:center; gap:4px; margin-bottom:6px;">
+                      <span style="font-size:8px; color:var(--bl-muted);">▼</span>
+                      <span>Render Settings</span>
+                    </div>
+                    <div style="display:flex; gap:4px; margin-bottom:3px;">
+                      <div style="flex:1; background:var(--bl-bg); border:1px solid var(--bl-border); border-radius:2px; padding:3px 6px; font-size:9px; color:var(--bl-muted);">X</div>
+                      <div style="flex:1; background:var(--bl-bg); border:1px solid var(--bl-border); border-radius:2px; padding:3px 6px; font-size:9px; color:var(--bl-text); text-align:right;">3000</div>
+                      <div style="flex:1; background:var(--bl-bg); border:1px solid var(--bl-border); border-radius:2px; padding:3px 6px; font-size:9px; color:var(--bl-muted);">Y</div>
+                      <div style="flex:1; background:var(--bl-bg); border:1px solid var(--bl-border); border-radius:2px; padding:3px 6px; font-size:9px; color:var(--bl-text); text-align:right;">3000</div>
+                    </div>
+                    <div style="display:flex; justify-content:space-between; background:var(--bl-bg); border:1px solid var(--bl-border); border-radius:2px; padding:3px 6px; font-size:9px; color:var(--bl-text); margin-bottom:3px;">
+                      <span style="color:var(--bl-muted);">Max Samples</span><span>65</span>
+                    </div>
+                    <div style="display:flex; justify-content:space-between; background:var(--bl-bg); border:1px solid var(--bl-border); border-radius:2px; padding:3px 6px; font-size:9px; color:var(--bl-text); margin-bottom:3px;">
+                      <span style="color:var(--bl-muted);">Noise Threshold</span><span>1.0000</span>
+                    </div>
+                    <div style="display:flex; gap:3px;">
+                      <div id="btn-transparent" onclick="toggleTransparent()" style="flex:1; background:var(--bl-check); border:1px solid var(--bl-border); border-radius:2px; padding:4px 6px; font-size:9px; color:var(--bl-bg); display:flex; align-items:center; gap:5px; font-weight:700; cursor:pointer;">
+                        <span id="transparent-tick" style="font-size:8px;">✓</span> <span>Transparent</span>
+                      </div>
+                      <div id="btn-simplify" onclick="toggleSimplify()" style="flex:1; background:var(--bl-panel); border:1px solid var(--bl-border); border-radius:2px; padding:4px 6px; font-size:9px; color:var(--bl-muted); display:flex; align-items:center; gap:5px; cursor:pointer;">
+                        <span id="simplify-tick" style="font-size:8px; opacity:.3;">✓</span> <span id="simplify-label" style="color:var(--bl-muted);">Simplify</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Collections to Render -->
+                  <div class="bl-box" style="margin-bottom:4px;">
+                    <div style="font-size:10px; color:var(--bl-text); display:flex; align-items:center; gap:4px; margin-bottom:5px;">
+                      <span style="font-size:8px; color:var(--bl-muted);">▼</span> Collections to Render
+                    </div>
+                    <div style="background:var(--bl-bg); border:1px solid var(--bl-border); border-radius:2px; padding:5px 6px; margin-bottom:4px; min-height:44px;">
+                      <div style="display:flex; align-items:center; gap:5px; font-size:9px; color:var(--bl-text); padding:2px 0;">
+                        <span>📁</span><span style="flex:1; color:var(--bl-highlight);">CHICKEN</span><span style="color:var(--accent); font-size:10px; cursor:pointer;">−</span>
+                      </div>
+                      <div style="display:flex; align-items:center; gap:5px; font-size:9px; color:var(--bl-text); padding:2px 0;">
+                        <span>📁</span><span style="flex:1;">COW</span><span style="color:var(--accent); font-size:10px; cursor:pointer;">−</span>
+                      </div>
+                    </div>
+                    <div style="display:flex; gap:4px;">
+                      <div class="bl-btn" style="flex:1; cursor:default; pointer-events:none;">+ Add</div>
+                      <div class="bl-btn" style="flex:1; cursor:default; pointer-events:none;">🗑 Clear List</div>
+                    </div>
+                  </div>
+
+                  <!-- Per-Collection Lighting Setup -->
+                  <div class="bl-box" style="margin-bottom:4px;">
+                    <div style="font-size:10px; color:var(--bl-text); display:flex; align-items:center; gap:4px; margin-bottom:4px;">
+                      <span style="font-size:8px; color:var(--bl-muted);">▼</span> Per-Collection Lighting Setup
+                    </div>
+                    <div class="bl-toggle" style="margin-bottom:3px; cursor:pointer;" onclick="toggleMultiLight()" id="multilight-toggle">
+                      <div class="bl-toggle-check" id="multilight-cb"><span style="font-size:7px;color:#fff;" id="multilight-tick">✓</span></div>
+                      <span id="multilight-label">Enable Multi-Light Mode</span>
+                    </div>
+                    <div class="bl-info" id="multilight-info"><span>💡</span><span id="multilight-info-text">» Name must contain "light" «</span></div>
+                  </div>
+
+                  <!-- Output Path -->
+                  <div class="bl-box" style="margin-bottom:4px;">
+                    <div style="font-size:10px; color:var(--bl-text); display:flex; align-items:center; gap:4px; margin-bottom:4px;">
+                      <span style="font-size:8px; color:var(--bl-muted);">▼</span> Output Path
+                    </div>
+                    <div class="bl-field" style="color:var(--bl-muted); margin-bottom:4px;">C:\...\renders\</div>
+                    <div style="display:flex; justify-content:space-between; font-size:9px; color:var(--bl-muted); padding:2px 0;">
+                      <span>Render Delay (seconds)</span><span style="color:var(--bl-text);">3</span>
+                    </div>
+                  </div>
+
+                  <!-- Render Button + Progress -->
+                  <div id="render-idle">
+                    <div class="bl-btn render" onclick="startRender()" id="render-btn" style="cursor:pointer;">🖥 RENDER</div>
+                  </div>
+
+                  <div id="render-progress" style="display:none;">
+
+                    <!-- ① Overall batch progress -->
+                    <div style="font-size:9px; color:var(--bl-muted); margin-bottom:2px; font-family:'Space Mono',monospace; display:flex; justify-content:space-between;">
+                      <span style="color:var(--bl-muted); letter-spacing:.06em;">BATCH</span>
+                      <span id="rp-counter" style="color:var(--bl-text);">0 / 0</span>
+                    </div>
+                    <div style="background:var(--bl-bg); border:1px solid var(--bl-border); border-radius:2px; height:6px; margin-bottom:7px; overflow:hidden;">
+                      <div id="rp-bar" style="height:100%; width:0%; background:rgba(160,213,133,.45); transition:width .5s ease;"></div>
+                    </div>
+
+                    <!-- ② Active collection block -->
+                    <div style="background:var(--bl-bg); border:1px solid var(--bl-border); border-radius:2px; padding:7px 8px; margin-bottom:4px;">
+
+                      <!-- collection name + light badge -->
+                      <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:5px;">
+                        <span id="rp-job-label" style="font-size:9px; color:var(--bl-highlight); font-family:'Space Mono',monospace; letter-spacing:.04em;">—</span>
+                        <span id="rp-light-badge" style="font-size:7px; font-family:'Space Mono',monospace; color:var(--bl-muted); background:rgba(160,213,133,.08); border:1px solid rgba(160,213,133,.2); border-radius:1px; padding:1px 5px; display:none;">💡 —</span>
+                      </div>
+
+                      <!-- per-collection phase bar -->
+                      <div style="background:var(--bl-panel); border:1px solid var(--bl-border); border-radius:2px; height:8px; margin-bottom:5px; overflow:hidden; position:relative;">
+                        <div id="rp-phase-bar" style="height:100%; width:0%; background:var(--bl-check); transition:width .35s ease;"></div>
+                      </div>
+
+                      <!-- phase label + sample counter -->
+                      <div style="display:flex; justify-content:space-between; font-size:8px; font-family:'Space Mono',monospace; color:var(--bl-muted);">
+                        <span id="rp-phase-label">initializing...</span>
+                        <span id="rp-sample-counter" style="color:var(--bl-text);">sample 0 / 65</span>
+                      </div>
+                    </div>
+
+                    <!-- ③ Per-collection light dots (multi-light only) -->
+                    <div id="rp-light-wrap" style="display:none; margin-bottom:4px;">
+                      <div style="font-size:8px; color:var(--bl-muted); margin-bottom:2px; display:flex; justify-content:space-between; align-items:center; font-family:'Space Mono',monospace;">
+                        <span>collections</span>
+                        <span id="rp-light-label" style="color:var(--bl-highlight);">—</span>
+                      </div>
+                      <div style="display:flex; gap:2px;" id="rp-light-dots"></div>
+                    </div>
+
+                    <!-- ④ Log -->
+                    <div id="rp-log" style="background:var(--bl-bg); border:1px solid var(--bl-border); border-radius:2px; padding:4px 7px; font-size:8px; font-family:'Space Mono',monospace; color:var(--bl-muted); max-height:46px; overflow:hidden; margin-bottom:4px; line-height:1.7;"></div>
+
+                    <!-- ⑤ Cancel -->
+                    <div class="bl-btn" onclick="cancelRender()" style="font-size:9px; color:var(--accent); border-color:rgba(160,213,133,.3); cursor:pointer;">✕ Cancel Render</div>
+                  </div>
+
+                  <div id="render-done" style="display:none;">
+                    <div id="render-done-msg" style="border:1px solid rgba(160,213,133,.35); border-radius:2px; overflow:hidden; margin-bottom:4px; font-family:'Space Mono',monospace;">
+                      <!-- header bar -->
+                      <div style="background:rgba(160,213,133,.15); border-bottom:1px solid rgba(160,213,133,.25); padding:5px 9px; display:flex; align-items:center; justify-content:space-between;">
+                        <span style="font-size:9px; color:var(--bl-highlight); letter-spacing:.06em;">✓ RENDER COMPLETE</span>
+                        <span style="font-size:8px; color:var(--bl-muted);" id="render-done-count">—</span>
+                      </div>
+                      <!-- mode row -->
+                      <div id="render-done-mode" style="padding:4px 9px; font-size:8px; color:var(--bl-muted); border-bottom:1px solid rgba(160,213,133,.12); letter-spacing:.04em;"></div>
+                      <!-- file list -->
+                      <div id="render-done-filelist" style="padding:5px 9px; display:flex; flex-direction:column; gap:3px;"></div>
+                    </div>
+                    <div class="bl-btn render" onclick="resetRender()" style="cursor:pointer; font-size:9px;">↩ Reset</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="bl-tab-col">
+              <button class="bl-tab-btn">Item</button>
+              <button class="bl-tab-btn">Tool</button>
+              <button class="bl-tab-btn">View</button>
+              <button class="bl-tab-btn">Shortcut</button>
+              <button class="bl-tab-btn active">JE</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Status Panel -->
+      <div class="panel-col-info">
+        <div class="sim-label" style="margin-bottom:10px;"><span style="font-family:'Space Mono',monospace; font-size:10px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted);">Info</span></div>
+        <div style="background:var(--surface); border:1px solid var(--border); border-radius:4px; overflow:hidden;">
+
+          <!-- Header label -->
+          <div style="padding:10px 16px 8px; border-bottom:1px solid var(--border); font-family:'Space Mono',monospace; font-size:9px; letter-spacing:.15em; text-transform:uppercase; color:var(--muted);">Keterangan Bagian</div>
+
+          <!-- Render Settings -->
+          <div class="sp-acc" id="sp-render-settings">
+            <div class="sp-acc-head" onclick="spToggle('render-settings')">
+              <span class="sp-acc-icon">🏛️</span>
+              <span class="sp-acc-title">Render Settings</span>
+              <span class="sp-acc-chevron">▼</span>
+            </div>
+            <div class="sp-acc-body">Atur resolusi (X/Y), max samples, noise threshold, transparent background, dan simplify. Di-apply langsung ke scene saat render dimulai, dikembalikan setelah selesai.</div>
+          </div>
+
+          <!-- Collections to Render -->
+          <div class="sp-acc" id="sp-collections">
+            <div class="sp-acc-head" onclick="spToggle('collections')">
+              <span class="sp-acc-icon">📋</span>
+              <span class="sp-acc-title">Collections to Render</span>
+              <span class="sp-acc-chevron">▼</span>
+            </div>
+            <div class="sp-acc-body">Daftar collection yang akan dirender. Klik <code>Add</code> untuk membuka pop up pemilihan collection mesh-dominant. Klik tombol <code>−</code> di tiap item untuk hapus, atau <code>Clear List</code> untuk hapus semua.</div>
+          </div>
+
+          <!-- Per-Collection Lighting Setup -->
+          <div class="sp-acc" id="sp-lighting">
+            <div class="sp-acc-head" onclick="spToggle('lighting')">
+              <span class="sp-acc-icon">💡</span>
+              <span class="sp-acc-title">Per-Collection Lighting Setup</span>
+              <span class="sp-acc-chevron">▼</span>
+            </div>
+            <div class="sp-acc-body">Toggle <strong>Enable Multi-Light Mode</strong> untuk mengaktifkan mode per-collection lighting. Saat aktif, addon mencari sub-collection di dalam tiap collection yang namanya mengandung kata <code>light</code> dan menggunakannya sebagai lighting khusus saat collection tersebut dirender.</div>
+          </div>
+
+          <!-- Output Path & Delay -->
+          <div class="sp-acc" id="sp-output" style="border-bottom:none;">
+            <div class="sp-acc-head" onclick="spToggle('output')">
+              <span class="sp-acc-icon">📂</span>
+              <span class="sp-acc-title">Output Path</span>
+              <span class="sp-acc-chevron">▼</span>
+            </div>
+            <div class="sp-acc-body">Pilih folder output via file browser. Render Delay (0–30 detik) memberi jeda antar render — berguna agar Blender punya waktu membersihkan memori sebelum render berikutnya dimulai.</div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+
+    <!-- Render Settings expanded -->
+    <div class="section-label">Render Settings — Detail</div>
+    <div class="grid2">
+      <div class="card" style="margin-bottom:0">
+        <h3 style="margin-bottom:8px">Transparent Background</h3>
+        <p>Mengaktifkan <code>film_transparent</code> di Cycles/EEVEE — background scene menjadi transparan. Output berformat PNG dengan alpha. Wajib aktif jika ingin compositing di software lain.</p>
+      </div>
+      <div class="card" style="margin-bottom:0">
+        <h3 style="margin-bottom:8px">Simplify</h3>
+        <p>Mengaktifkan <code>use_simplify</code> Blender untuk meringankan scene saat render massal. Berguna ketika banyak collection aktif sekaligus — mengurangi beban subdivisi, child particles, dan volume resolution agar proses batch render lebih stabil.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ TAB: ALUR RENDER ══ -->
+  <div class="section" id="tab-flow">
+    <div class="section-label">Logika Isolasi per Collection</div>
+
+    <div class="card">
+      <p>Untuk tiap <strong>collection</strong> dalam render list, addon menyembunyikan semua collection lain. Jika <strong>Multi-Light Mode</strong> aktif, sub-collection lighting milik collection tersebut (nama mengandung <code>light</code>) di-unhide sebagai lighting eksklusif. Tidak ada holdout — ini isolasi penuh dengan lighting khusus per collection.</p>
+    </div>
+
+    <div class="flow-wrap">
+      <div class="flow-label">Contoh: Render List = [CHICKEN, COW] + Multi-Light Mode aktif — sedang render CHICKEN</div>
+      <div class="flow-row" style="margin-bottom:16px;">
+        <div class="flow-node active">CHICKEN<br><span style="font-size:9px;opacity:.7">VISIBLE</span></div>
+        <div class="flow-arrow accent">→</div>
+        <div class="flow-node hidden">COW<br><span style="font-size:9px">HIDDEN</span></div>
+        <div class="flow-arrow accent">→</div>
+        <div class="flow-node hidden">CAMERAS<br><span style="font-size:9px">HIDDEN</span></div>
+        <div class="flow-arrow">·</div>
+        <div class="flow-node active" style="border-color:#888; color:var(--accent3); background:rgba(255,255,255,.04);">CHICKEN_light<br><span style="font-size:9px;opacity:.7">VISIBLE</span></div>
+      </div>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+        <div style="background:rgba(160,213,133,.08); border:1px solid rgba(160,213,133,.3); border-radius:4px; padding:12px 14px;">
+          <div style="font-family:'Space Mono',monospace; font-size:10px; font-weight:700; color:var(--accent); letter-spacing:.1em; margin-bottom:6px;">▶ VISIBLE</div>
+          <div style="font-size:.8rem; color:var(--muted); line-height:1.6;">Collection yang sedang dirender — <code>hide_viewport = False</code>, <code>hide_render = False</code>.</div>
+        </div>
+        <div style="background:rgba(0,0,0,.2); border:1px solid #2a2a2a; border-radius:4px; padding:12px 14px;">
+          <div style="font-family:'Space Mono',monospace; font-size:10px; font-weight:700; color:#444; letter-spacing:.1em; margin-bottom:6px;">▶ HIDDEN</div>
+          <div style="font-size:.8rem; color:#555; line-height:1.6;">Semua collection lain — <code>hide_viewport = True</code>, <code>hide_render = True</code>. Tidak ada bayangan dari collection lain.</div>
+        </div>
+        <div style="background:rgba(240,240,240,.04); border:1px solid var(--border2); border-radius:4px; padding:12px 14px;">
+          <div style="font-family:'Space Mono',monospace; font-size:10px; font-weight:700; color:var(--accent3); letter-spacing:.1em; margin-bottom:6px;">▶ LIGHTING</div>
+          <div style="font-size:.8rem; color:var(--muted); line-height:1.6;">Collection lighting selalu visible di setiap iterasi, terlepas dari logika hide di atas.</div>
+        </div>
+        <div style="background:var(--surface2); border:1px solid var(--border); border-radius:4px; padding:12px 14px;">
+          <div style="font-family:'Space Mono',monospace; font-size:10px; font-weight:700; color:#888; letter-spacing:.1em; margin-bottom:6px;">▶ RESTORE</div>
+          <div style="font-size:.8rem; color:var(--muted); line-height:1.6;">Setelah semua selesai atau di-cancel, visibility semua collection dikembalikan ke state semula.</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="section-label">Output File Structure</div>
+    <div class="card">
+      <p style="margin-bottom:12px;">Output langsung disimpan di output path tanpa subfolder. Nama file = nama collection.</p>
+      <div class="output-tree">
+        <span class="folder">📁 renders/</span> <span style="color:var(--muted); font-size:10px;">(output path)</span><br>
+        <span style="padding-left:16px">├─ </span><span class="file">CHICKEN.png</span><br>
+        <span style="padding-left:16px">└─ </span><span class="file">COW.png</span>
+      </div>
+    </div>
+
+    <div class="section-label">Multi-Light Mode</div>
+    <div class="card">
+      <p style="margin-bottom:12px;">Saat Multi-Light aktif, tiap collection dirender menggunakan sub-collection lighting miliknya sendiri (nama mengandung <code>light</code>). Output tetap satu file per collection.</p>
+      <div class="output-tree">
+        <span class="folder">📁 renders/</span><br>
+        <span style="padding-left:16px">├─ </span><span class="file">CHICKEN.png</span> <span style="color:var(--muted); font-size:10px;">[light: CHICKEN_light]</span><br>
+        <span style="padding-left:16px">└─ </span><span class="file">COW.png</span> <span style="color:var(--muted); font-size:10px;">[light: COW_light]</span>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ══ TAB: SHORTCUT ══ -->
+  <div class="section" id="tab-shortcut">
+    <div class="section-label">Keyboard Shortcuts</div>
+    <div class="card" style="padding:0; overflow:hidden;">
+      <table class="shortcut-table">
+        <tr>
+          <td><kbd>N</kbd></td>
+          <td>Toggle N-Panel. Tab <strong>JE</strong> berisi panel Multi-Light Collection Batch Renderer di category Rendering.</td>
+        </tr>
+      </table>
+    </div>
+  </div>
+
+  <!-- ══ TAB: FAQ ══ -->
+  <div class="section" id="tab-faq">
+    <div class="section-label">Pertanyaan Umum</div>
+
+    <div class="accordion">
+      <button class="accordion-btn" onclick="toggleAcc(this)">Collection saya tidak muncul di pop up Add<span class="accordion-chevron">▼</span></button>
+      <div class="accordion-body">Addon hanya menampilkan <strong>mesh-dominant collection</strong> — collection yang lebih dari 50% isinya adalah objek bertipe MESH. Collection yang hanya berisi lampu, kamera, atau empty tidak akan muncul. Pastikan collection memiliki setidaknya satu objek MESH di dalamnya.</div>
+    </div>
+
+    <div class="accordion">
+      <button class="accordion-btn" onclick="toggleAcc(this)">Sub-collection lighting saya tidak terdeteksi otomatis<span class="accordion-chevron">▼</span></button>
+      <div class="accordion-body">Deteksi dilakukan berdasarkan nama — sub-collection harus mengandung kata <code>light</code> (case-insensitive) di dalamnya, contoh: <code>CHICKEN_light</code>, <code>light_COW</code>, atau <code>COW_lighting</code>. Sub-collection juga harus berada langsung di dalam collection induknya, bukan nested lebih dalam.</div>
+    </div>
+
+    <div class="accordion">
+      <button class="accordion-btn" onclick="toggleAcc(this)">Apa yang terjadi jika Multi-Light Mode aktif tapi collection tidak punya sub-collection lighting?<span class="accordion-chevron">▼</span></button>
+      <div class="accordion-body">Jika tidak ditemukan sub-collection dengan nama mengandung <code>light</code>, collection tersebut tetap dirender — namun tanpa mengaktifkan lighting apapun. Semua collection lain termasuk lighting global di-hide, sehingga hasil render bisa gelap atau tidak terlit sama sekali. Pastikan tiap collection memiliki sub-collection lighting dengan nama yang benar jika Multi-Light Mode diaktifkan.</div>
+    </div>
+
+    <div class="accordion">
+      <button class="accordion-btn" onclick="toggleAcc(this)">Apakah Render Settings di panel sinkron dengan Blender Properties?<span class="accordion-chevron">▼</span></button>
+      <div class="accordion-body">Ya. Semua setting (resolusi, samples, noise threshold, transparent, simplify) terhubung langsung ke Blender scene via getter/setter. Mengubah nilai di panel sama dengan mengubahnya di Properties Editor. Nilai asli disimpan saat render dimulai dan dikembalikan otomatis setelah selesai atau di-cancel.</div>
+    </div>
+
+    <div class="accordion">
+      <button class="accordion-btn" onclick="toggleAcc(this)">Kompatibilitas modul untuk versi Blender berapa?<span class="accordion-chevron">▼</span></button>
+      <div class="accordion-body">Modul ini kompatibel dengan <strong>Blender 4.3 hingga 5.0+</strong>. Dikembangkan dan diuji pada versi tersebut untuk memastikan stabilitas fitur, termasuk modal render operator, render_complete handler, UIList collection, dan sistem isolasi visibility dengan per-collection lighting. Versi di bawah 4.3 tidak dijamin kompatibel.</div>
+    </div>
+  </div>
+
+  <!-- ══ TAB: STRUKTUR ADDON ══ -->
+  <div class="section" id="tab-structure">
+    <div class="section-label">ZIP File Structure</div>
+
+    <div class="card" style="margin-bottom:20px">
+      <p>JE Add-on didistribusikan dalam satu file <code>.zip</code>. Di dalamnya terdapat beberapa <strong>modul fitur</strong> yang masing-masing berdiri sendiri. Multi-Light Collection Batch Renderer adalah salah satu modul di dalam ZIP tersebut. Klik item di tree untuk detail.</p>
+    </div>
+
+    <div class="tree-wrap">
+      <div class="tree-header">📦 <span>JE.zip</span> &nbsp;— klik item untuk detail</div>
+      <div class="tree">
+        <div class="tree-item clickable" onclick="selectFile(this,'je-addon')">
+          <div class="tree-icon">📦</div>
+          <span class="tree-name zip">JE.zip</span>
+          <span class="tree-badge badge-main">ROOT</span>
+        </div>
+        <div class="tree-item clickable" onclick="selectFile(this,'je-folder')">
+          <div class="tree-indent"></div><div class="tree-connector">├─</div>
+          <div class="tree-icon">📁</div>
+          <span class="tree-name folder">JE/</span>
+          <span class="tree-badge badge-module">PACKAGE</span>
+        </div>
+        <div class="tree-item clickable" onclick="selectFile(this,'init')">
+          <div class="tree-indent"></div><div class="tree-indent"></div><div class="tree-connector">├─</div>
+          <div class="tree-icon">🐍</div>
+          <span class="tree-name init">__init__.py</span>
+        </div>
+        <div class="tree-item" style="opacity:.45">
+          <div class="tree-indent"></div><div class="tree-indent"></div><div class="tree-connector">├─</div>
+          <div class="tree-icon">📁</div>
+          <span class="tree-name folder">light_mask/</span>
+          <span class="tree-badge badge-module">MODULE</span>
+        </div>
+        <div class="tree-item" style="opacity:.45">
+          <div class="tree-indent"></div><div class="tree-indent"></div><div class="tree-connector">├─</div>
+          <div class="tree-icon">📁</div>
+          <span class="tree-name folder">light_trinity/</span>
+          <span class="tree-badge badge-module">MODULE</span>
+        </div>
+        <div class="tree-item" style="opacity:.45">
+          <div class="tree-indent"></div><div class="tree-indent"></div><div class="tree-connector">├─</div>
+          <div class="tree-icon">📁</div>
+          <span class="tree-name folder">custom_light_presets/</span>
+          <span class="tree-badge badge-module">MODULE</span>
+        </div>
+        <div class="tree-item clickable" onclick="selectFile(this,'batch-folder')">
+          <div class="tree-indent"></div><div class="tree-indent"></div><div class="tree-connector">├─</div>
+          <div class="tree-icon">📁</div>
+          <span class="tree-name folder">render_per_collection_lighting/</span>
+          <span class="tree-badge badge-focus">MODULE ← INI</span>
+        </div>
+        <div class="tree-item clickable" onclick="selectFile(this,'batch-py')">
+          <div class="tree-indent"></div><div class="tree-indent"></div><div class="tree-indent"></div><div class="tree-connector">└─</div>
+          <div class="tree-icon">🐍</div>
+          <span class="tree-name py">render_per_collection_lighting.py</span>
+        </div>
+        <div class="tree-item" style="opacity:.22">
+          <div class="tree-indent"></div><div class="tree-indent"></div><div class="tree-connector">├─</div>
+          <div class="tree-icon">📁</div>
+          <span class="tree-name folder">avatar_portrait_kit/</span>
+          <span class="tree-badge badge-module">MODULE</span>
+        </div>
+        <div class="tree-item" style="opacity:.13">
+          <div class="tree-indent"></div><div class="tree-indent"></div><div class="tree-connector">├─</div>
+          <div class="tree-icon">📁</div>
+          <span class="tree-name folder">variant_randomizer/</span>
+          <span class="tree-badge badge-module">MODULE</span>
+        </div>
+        <div class="tree-item" style="opacity:.07">
+          <div class="tree-indent"></div><div class="tree-indent"></div><div class="tree-connector">└─</div>
+          <div class="tree-icon">📁</div>
+          <span class="tree-name folder">mesh_kit_tools/</span>
+          <span class="tree-badge badge-module">MODULE</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="file-detail-card" id="file-detail">
+      <div class="file-detail-label" id="fd-label">—</div>
+      <h3 id="fd-title">—</h3>
+      <p id="fd-desc">—</p>
+    </div>
+
+    <div class="card" style="margin-top:4px">
+      <div class="feat-icon">✳️</div>
+      <h3 style="margin-bottom:6px; margin-top:8px">Modular by Design</h3>
+      <p>Tiap fitur dikemas dalam subfolder sendiri. Panel bisa ditampilkan/disembunyikan via <strong>Panel Visibility</strong> tanpa uninstall modul lain.</p>
+    </div>
+  </div>
+
+  <!-- ══ TAB: VIDEO TUTORIALS ══ -->
+  <div class="section" id="tab-videos">
+    <style>
+      .vt-wrap {
+        position: relative;
+        width: 100%;
+        min-height: 520px;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 4px;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 0;
+      }
+      /* animated scanline */
+      .vt-wrap::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background: repeating-linear-gradient(
+          0deg,
+          transparent,
+          transparent 3px,
+          rgba(0,0,0,.13) 3px,
+          rgba(0,0,0,.13) 4px
+        );
+        pointer-events: none;
+        z-index: 1;
+      }
+      /* noise overlay */
+      .vt-wrap::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+        background-size: 200px 200px;
+        pointer-events: none;
+        z-index: 1;
+        opacity: .5;
+      }
+      .vt-grid-bg {
+        position: absolute;
+        inset: 0;
+        background-image:
+          linear-gradient(rgba(160,213,133,.07) 1px, transparent 1px),
+          linear-gradient(90deg, rgba(160,213,133,.07) 1px, transparent 1px);
+        background-size: 60px 60px;
+        z-index: 0;
+      }
+      /* center glow */
+      .vt-glow {
+        position: absolute;
+        width: 600px; height: 300px;
+        background: radial-gradient(ellipse at center, rgba(160,213,133,.18) 0%, transparent 70%);
+        pointer-events: none;
+        z-index: 0;
+      }
+      .vt-content {
+        position: relative;
+        z-index: 2;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+        padding: 60px 24px;
+        width: 100%;
+      }
+      .vt-eyebrow {
+        font-family: 'Space Mono', monospace;
+        font-size: 10px;
+        letter-spacing: .28em;
+        text-transform: uppercase;
+        color: var(--accent);
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-bottom: 28px;
+      }
+      .vt-eyebrow::before, .vt-eyebrow::after {
+        content: '';
+        width: 36px; height: 1px;
+        background: var(--accent);
+        opacity: .5;
+      }
+      .vt-big {
+        font-family: 'Syne', sans-serif;
+        font-size: clamp(2.2rem, 6.5vw, 4.5rem);
+        font-weight: 800;
+        letter-spacing: -.04em;
+        line-height: .95;
+        color: var(--text);
+        margin-bottom: 10px;
+        position: relative;
+      }
+      .vt-big span {
+        color: var(--accent);
+        display: block;
+      }
+      /* glitch effect */
+      .vt-big::before, .vt-big::after {
+        content: attr(data-text);
+        position: absolute;
+        top: 0; left: 50%;
+        transform: translateX(-50%);
+        width: 100%;
+        overflow: hidden;
+        font-family: 'Syne', sans-serif;
+        font-size: inherit;
+        font-weight: 800;
+        letter-spacing: -.04em;
+        line-height: .95;
+        text-align: center;
+        pointer-events: none;
+        opacity: 0;
+        animation: glitch-flicker 6s infinite;
+      }
+      .vt-big::before {
+        color: #A0D585;
+        clip-path: polygon(0 20%, 100% 20%, 100% 40%, 0 40%);
+        transform: translateX(calc(-50% + 3px));
+        animation-delay: 0s;
+      }
+      .vt-big::after {
+        color: #00ccff;
+        clip-path: polygon(0 55%, 100% 55%, 100% 75%, 0 75%);
+        transform: translateX(calc(-50% - 2px));
+        animation-delay: .08s;
+      }
+      @keyframes glitch-flicker {
+        0%,89%,100% { opacity:0; }
+        90%,91% { opacity:.7; }
+        92% { opacity:0; }
+        94%,95% { opacity:.5; }
+        96% { opacity:0; }
+      }
+      .vt-sub {
+        font-family: 'Space Mono', monospace;
+        font-size: .78rem;
+        color: var(--muted);
+        letter-spacing: .06em;
+        margin-top: 20px;
+        margin-bottom: 36px;
+        max-width: 400px;
+        line-height: 1.8;
+      }
+      /* fake video card placeholders */
+      .vt-cards {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 12px;
+        width: 100%;
+        max-width: 720px;
+        margin-bottom: 0;
+      }
+      @media(max-width:600px){ .vt-cards { grid-template-columns: 1fr; } }
+      .vt-card {
+        background: var(--surface2);
+        border: 1px solid var(--border);
+        border-radius: 4px;
+        overflow: hidden;
+        opacity: .55;
+        filter: blur(.5px);
+        transition: opacity .2s;
+      }
+      .vt-card:hover { opacity: .7; }
+      .vt-thumb {
+        width: 100%;
+        aspect-ratio: 16/9;
+        background: var(--surface3);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 22px;
+        position: relative;
+        overflow: hidden;
+      }
+      .vt-thumb::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background: repeating-linear-gradient(
+          135deg,
+          transparent, transparent 8px,
+          rgba(160,213,133,.06) 8px, rgba(160,213,133,.06) 9px
+        );
+      }
+      .vt-play {
+        width: 32px; height: 32px;
+        border: 1.5px solid rgba(255,255,255,.2);
+        border-radius: 50%;
+        display: flex; align-items: center; justify-content: center;
+        font-size: 12px;
+        color: rgba(255,255,255,.3);
+        z-index: 1;
+      }
+      .vt-card-body { padding: 10px 12px 12px; }
+      .vt-card-bar {
+        height: 7px;
+        background: var(--surface3);
+        border-radius: 2px;
+        margin-bottom: 6px;
+      }
+      .vt-card-bar.short { width: 60%; }
+      .vt-card-bar2 { height: 5px; background: var(--border); border-radius: 2px; width: 40%; }
+      /* blink cursor */
+      .vt-cursor {
+        display: inline-block;
+        width: 2px; height: 1.1em;
+        background: var(--accent);
+        margin-left: 4px;
+        vertical-align: middle;
+        animation: blink .9s step-end infinite;
+      }
+      @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0} }
+      .vt-badge {
+        font-family: 'Space Mono', monospace;
+        font-size: 9px;
+        letter-spacing: .18em;
+        text-transform: uppercase;
+        border: 1px solid rgba(160,213,133,.4);
+        color: var(--accent);
+        padding: 5px 14px;
+        border-radius: 2px;
+        margin-top: 28px;
+        background: rgba(160,213,133,.07);
+        animation: badge-pulse 3s ease-in-out infinite;
+      }
+      @keyframes badge-pulse {
+        0%,100% { box-shadow: 0 0 0 0 rgba(160,213,133,0); }
+        50% { box-shadow: 0 0 12px 2px rgba(160,213,133,.2); }
+      }
+    </style>
+
+    <div class="vt-wrap">
+      <div class="vt-grid-bg"></div>
+      <div class="vt-glow"></div>
+      <div class="vt-content">
+        <div class="vt-eyebrow">Tutorial</div>
+        <div class="vt-big" data-text="COMING">COMING</div>
+        <div class="vt-big" data-text="SOON"><span>SOON</span></div>
+
+        <p class="vt-sub">
+          Sedang dalam produksi<span class="vt-cursor"></span>
+        </p>
+
+        <!-- blurred fake video cards -->
+        <div class="vt-cards">
+          <div class="vt-card">
+            <div class="vt-thumb"><div class="vt-play">▶</div></div>
+            <div class="vt-card-body">
+              <div class="vt-card-bar"></div>
+              <div class="vt-card-bar2"></div>
+            </div>
+          </div>
+          <div class="vt-card">
+            <div class="vt-thumb"><div class="vt-play">▶</div></div>
+            <div class="vt-card-body">
+              <div class="vt-card-bar"></div>
+              <div class="vt-card-bar2"></div>
+            </div>
+          </div>
+          <div class="vt-card">
+            <div class="vt-thumb"><div class="vt-play">▶</div></div>
+            <div class="vt-card-body">
+              <div class="vt-card-bar"></div>
+              <div class="vt-card-bar2"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="vt-badge">// Segera Hadir</div>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    <span><span class="dot-f"></span>JE · MULTI-LIGHT COLLECTION BATCH RENDERER MODULE</span>
+    <span>render_per_collection_lighting.py</span>
+  </footer>
+</div>
+
+<script>
+/* ── TABS ── */
+function switchTab(id, btn){
+  document.querySelectorAll('.section').forEach(function(s){ s.classList.remove('active'); });
+  document.querySelectorAll('.nav-btn').forEach(function(b){ b.classList.remove('active'); });
+  var target = document.getElementById('tab-' + id);
+  if(target) target.classList.add('active');
+  btn.classList.add('active');
+}
+(function(){
+  function init(){
+    document.querySelectorAll('.nav-btn').forEach(function(btn){
+      btn.addEventListener('pointerup', function(e){
+        e.preventDefault();
+        switchTab(btn.dataset.tab, btn);
+      });
+    });
+  }
+  if(document.readyState === 'loading'){
+    document.addEventListener('DOMContentLoaded', init);
+  } else { init(); }
+})();
+
+/* ── ACCORDION ── */
+function toggleAcc(el){
+  const acc = el.closest('.accordion');
+  acc.classList.toggle('open');
+}
+
+/* ── TRANSPARENT TOGGLE ── */
+let transparentOn = true;
+function toggleTransparent() {
+  transparentOn = !transparentOn;
+  const btn = document.getElementById('btn-transparent');
+  const tick = document.getElementById('transparent-tick');
+  if (transparentOn) {
+    btn.style.background = 'var(--bl-check)';
+    btn.style.color = 'var(--bl-bg)';
+    btn.style.fontWeight = '700';
+    tick.style.opacity = '1';
+  } else {
+    btn.style.background = 'var(--bl-panel)';
+    btn.style.color = 'var(--bl-muted)';
+    btn.style.fontWeight = 'normal';
+    tick.style.opacity = '.3';
+  }
+}
+
+/* ── SIMPLIFY TOGGLE ── */
+let simplifyOn = false;
+function toggleSimplify() {
+  simplifyOn = !simplifyOn;
+  const btn = document.getElementById('btn-simplify');
+  const tick = document.getElementById('simplify-tick');
+  const label = document.getElementById('simplify-label');
+  if (simplifyOn) {
+    btn.style.background = 'var(--bl-check)';
+    btn.style.color = 'var(--bl-bg)';
+    btn.style.fontWeight = '700';
+    tick.style.opacity = '1';
+    label.style.color = 'var(--bl-bg)';
+  } else {
+    btn.style.background = 'var(--bl-panel)';
+    btn.style.color = 'var(--bl-muted)';
+    btn.style.fontWeight = 'normal';
+    tick.style.opacity = '.3';
+    label.style.color = 'var(--bl-muted)';
+  }
+}
+
+/* ── MULTI-LIGHT TOGGLE ── */
+let multiLightOn = true;
+function toggleMultiLight() {
+  multiLightOn = !multiLightOn;
+  const cb = document.getElementById('multilight-cb');
+  const tick = document.getElementById('multilight-tick');
+  const label = document.getElementById('multilight-label');
+  const infoText = document.getElementById('multilight-info-text');
+  const toggle = document.getElementById('multilight-toggle');
+  if (multiLightOn) {
+    cb.style.background = 'var(--bl-check)';
+    cb.style.borderColor = 'var(--bl-check)';
+    tick.style.opacity = '1';
+    label.textContent = 'Enable Multi-Light Mode';
+    label.style.color = 'var(--bl-highlight)';
+    toggle.style.background = 'rgba(160,213,133,.12)';
+    infoText.textContent = '» Name must contain "light" «';
+  } else {
+    cb.style.background = 'var(--bl-panel)';
+    cb.style.borderColor = 'var(--bl-border)';
+    tick.style.opacity = '0';
+    label.textContent = 'Disable Multi-Light Mode';
+    label.style.color = '';
+    toggle.style.background = '';
+    infoText.textContent = 'Using: active camera only';
+  }
+}
+// Multi-Light Collection Batch Renderer — tiap collection = 1 render job, lighting per collection
+const COLLECTIONS = [
+  { name: 'CHICKEN', light: 'CHICKEN_light' },
+  { name: 'COW',     light: 'COW_light'     }
+];
+
+let renderTimer = null;
+let renderJobs  = [];
+let renderIdx   = 0;
+
+function buildJobs() {
+  return COLLECTIONS.map(col => ({
+    label: col.name,
+    light: multiLightOn ? col.light : null,
+    file: 'output/' + col.name + '.png'
+  }));
+}
+
+function startRender() {
+  renderJobs = buildJobs();
+  renderIdx  = 0;
+  phaseIdx   = 0;
+  sampleTick = 0;
+
+  document.getElementById('render-idle').style.display     = 'none';
+  document.getElementById('render-done').style.display     = 'none';
+  document.getElementById('render-progress').style.display = 'block';
+  document.getElementById('rp-log').innerHTML = '';
+  document.getElementById('rp-bar').style.width   = '0%';
+  document.getElementById('rp-phase-bar').style.width = '0%';
+  document.getElementById('rp-counter').textContent = '0 / ' + renderJobs.length;
+
+  const lightWrap = document.getElementById('rp-light-wrap');
+  const lightDots = document.getElementById('rp-light-dots');
+  if (multiLightOn) {
+    lightWrap.style.display = 'block';
+    lightDots.innerHTML = COLLECTIONS.map((col, i) =>
+      `<div id="ldot-${i}" title="${col}" style="flex:1;height:6px;border-radius:1px;background:var(--bl-panel);border:1px solid var(--bl-border);transition:background .25s;"></div>`
+    ).join('');
+  } else {
+    lightWrap.style.display = 'none';
+  }
+
+  tickPhase();
+}
+
+// Phases per collection: label, phase-bar target %, sample-counter behaviour, log message, duration(ms)
+const PHASES = [
+  { label: 'preparing scene...',   pct: 12,  samples: false, dur: 500  },
+  { label: 'hiding collections...',pct: 22,  samples: false, dur: 400  },
+  { label: 'applying lighting...',  pct: 30,  samples: false, dur: 450  },
+  { label: 'rendering samples',    pct: 90,  samples: true,  dur: 2800 },
+  { label: 'saving output...',     pct: 100, samples: false, dur: 500  },
+];
+
+let phaseIdx   = 0;
+let sampleTick = 0;
+let sampleTimer = null;
+
+function tickPhase() {
+  if (renderIdx >= renderJobs.length) { finishRender(); return; }
+
+  const job   = renderJobs[renderIdx];
+  const total = renderJobs.length;
+  const phase = PHASES[phaseIdx];
+
+  // Update job label + light badge
+  document.getElementById('rp-job-label').textContent = '>> ' + job.label;
+  const badge = document.getElementById('rp-light-badge');
+  if (multiLightOn && job.light) {
+    badge.style.display = 'inline';
+    badge.textContent = '💡 ' + job.light;
+    document.getElementById('rp-light-label').textContent = job.light;
+  } else {
+    badge.style.display = 'none';
+  }
+
+  // Phase bar
+  document.getElementById('rp-phase-bar').style.width = phase.pct + '%';
+  document.getElementById('rp-phase-label').textContent = phase.label;
+
+  // Light dots
+  if (multiLightOn) {
+    const ci = COLLECTIONS.indexOf(job.label);
+    COLLECTIONS.forEach(function(_, i) {
+      const d = document.getElementById('ldot-' + i);
+      if (d) d.style.background = i < ci ? 'rgba(160,213,133,.45)' : i === ci ? 'var(--bl-check)' : 'var(--bl-panel)';
+    });
+  }
+
+  // Sample counter animation during render phase
+  if (phase.samples) {
+    const MAX_S = 65;
+    sampleTick = 0;
+    document.getElementById('rp-sample-counter').style.color = 'var(--bl-highlight)';
+    const stepCount = 18;
+    const stepDur   = Math.floor(phase.dur / stepCount);
+    function tickSample() {
+      sampleTick = Math.min(sampleTick + Math.ceil(MAX_S / stepCount), MAX_S);
+      document.getElementById('rp-sample-counter').textContent = 'sample ' + sampleTick + ' / ' + MAX_S;
+      if (sampleTick < MAX_S) sampleTimer = setTimeout(tickSample, stepDur);
+    }
+    tickSample();
+  } else {
+    if (sampleTimer) { clearTimeout(sampleTimer); sampleTimer = null; }
+    document.getElementById('rp-sample-counter').style.color = 'var(--bl-muted)';
+    document.getElementById('rp-sample-counter').textContent = 'sample 0 / 65';
+  }
+
+  renderTimer = setTimeout(function() {
+    phaseIdx++;
+
+    if (phaseIdx >= PHASES.length) {
+      // Collection done — log + advance
+      const log  = document.getElementById('rp-log');
+      const line = document.createElement('div');
+      line.style.color = 'var(--bl-check)';
+      line.textContent = '✓ ' + job.file + (multiLightOn && job.light ? '  [' + job.light + ']' : '');
+      log.appendChild(line);
+      log.scrollTop = log.scrollHeight;
+
+      phaseIdx = 0;
+      sampleTick = 0;
+      renderIdx++;
+
+      // Reset phase bar before next collection
+      document.getElementById('rp-phase-bar').style.transition = 'none';
+      document.getElementById('rp-phase-bar').style.width = '0%';
+      document.getElementById('rp-phase-label').textContent = '';
+      document.getElementById('rp-sample-counter').textContent = 'sample 0 / 65';
+      document.getElementById('rp-sample-counter').style.color = 'var(--bl-muted)';
+
+      // Overall batch bar
+      const overallPct = Math.round((renderIdx / renderJobs.length) * 100);
+      document.getElementById('rp-bar').style.width = overallPct + '%';
+      document.getElementById('rp-counter').textContent = renderIdx + ' / ' + renderJobs.length;
+
+      setTimeout(function() {
+        document.getElementById('rp-phase-bar').style.transition = 'width .35s ease';
+        tickPhase();
+      }, 150);
+
+    } else {
+      // Next phase of same collection
+      tickPhase();
+    }
+  }, phase.dur);
+}
+
+function finishRender() {
+  document.getElementById('render-progress').style.display = 'none';
+  document.getElementById('render-done').style.display     = 'block';
+  const total = renderJobs.length;
+
+  // Count badge
+  document.getElementById('render-done-count').textContent = total + ' file' + (total > 1 ? 's' : '') + ' rendered';
+
+  // Mode info
+  const modeEl = document.getElementById('render-done-mode');
+  if (multiLightOn) {
+    modeEl.innerHTML = '💡 Multi-Light: <span style="color:var(--bl-highlight);">ON</span> &nbsp;·&nbsp; per-collection lighting active';
+  } else {
+    modeEl.innerHTML = '🎥 Multi-Light: <span style="color:var(--bl-muted);">OFF</span> &nbsp;·&nbsp; active camera only';
+  }
+
+  // File list
+  const listEl = document.getElementById('render-done-filelist');
+  listEl.innerHTML = '';
+  renderJobs.forEach(function(job, i) {
+    const row = document.createElement('div');
+    row.style.cssText = 'display:flex; align-items:center; gap:5px; padding:2px 0;';
+
+    const tick = document.createElement('span');
+    tick.textContent = '✓';
+    tick.style.cssText = 'color:var(--bl-check); flex-shrink:0;';
+
+    const fname = document.createElement('span');
+    fname.textContent = job.label + '.png';
+    fname.style.cssText = 'color:var(--bl-text); flex:1;';
+
+    const light = document.createElement('span');
+    if (multiLightOn && job.light) {
+      light.textContent = '[' + job.light + ']';
+      light.style.cssText = 'color:var(--bl-muted); font-size:8px; opacity:.8;';
+    } else {
+      light.textContent = '[cam]';
+      light.style.cssText = 'color:var(--bl-muted); font-size:8px; opacity:.45;';
+    }
+
+    row.appendChild(tick);
+    row.appendChild(fname);
+    row.appendChild(light);
+    listEl.appendChild(row);
+  });
+}
+
+function cancelRender() {
+  if (renderTimer)  clearTimeout(renderTimer);
+  if (sampleTimer)  clearTimeout(sampleTimer);
+  renderTimer = null; sampleTimer = null;
+  document.getElementById('render-progress').style.display = 'none';
+  document.getElementById('render-idle').style.display     = 'block';
+  renderIdx = 0; phaseIdx = 0; sampleTick = 0;
+}
+
+function resetRender() {
+  document.getElementById('render-done').style.display  = 'none';
+  document.getElementById('render-idle').style.display  = 'block';
+  renderIdx = 0; phaseIdx = 0; sampleTick = 0;
+}
+
+
+function setTheme(mode) {
+  document.body.classList.toggle('light-mode', mode === 'light');
+  document.getElementById('theme-dark').classList.toggle('active', mode === 'dark');
+  document.getElementById('theme-light').classList.toggle('active', mode === 'light');
+}
+
+/* ── STATUS PANEL ACCORDION ── */
+const SP_IDS = ['render-settings','collections','lighting','camera','output'];
+function spToggle(key) {
+  const el = document.getElementById('sp-' + key);
+  if (!el) return;
+  el.classList.toggle('open');
+}
+
+/* ── FILE TREE ── */
+const FD = {
+  'je-addon':     {label:'Archive · ZIP',           title:'JE.zip',                        desc:'File distribusi utama. Install langsung ke Blender via Edit → Preferences → Add-ons → Install. Berisi seluruh package JE beserta semua modulnya.'},
+  'je-folder':    {label:'Python Package',           title:'JE/',                           desc:'Root package addon. Harus ada __init__.py agar Blender mengenalinya. Semua modul fitur diletakkan sebagai subfolder di sini.'},
+  'init':         {label:'Entry Point · Python',     title:'__init__.py',                   desc:'Dijalankan pertama kali saat addon diaktifkan. Bertugas meregistrasi semua modul, mendefinisikan bl_info, dan mengelola register/unregister global.'},
+  'batch-folder': {label:'Feature Module · Render',  title:'render_per_collection_lighting/',       desc:'Folder modul Multi-Light Collection Batch Renderer. Berisi script Python yang mengelola seluruh logika batch render dengan per-collection lighting: UIList collection, deteksi sub-collection lighting, multi-light mode, render delay, dan output path.'},
+  'batch-py':     {label:'Main Script · Python',     title:'render_per_collection_lighting.py',     desc:'Script utama modul. Berisi modal operator render, logika iterasi collection dengan per-collection lighting, deteksi sub-collection berdasarkan nama (mengandung "light"), pengaturan Render Settings, Per-Collection Lighting Setup dengan toggle Multi-Light Mode, Output Path, dan Render Delay.'},
+};
+let selEl = null;
+function selectFile(el, key) {
+  if (selEl) selEl.classList.remove('selected');
+  el.classList.add('selected'); selEl = el;
+  const d = FD[key]; if (!d) return;
+  const card = document.getElementById('file-detail');
+  document.getElementById('fd-label').textContent = d.label;
+  document.getElementById('fd-title').textContent = d.title;
+  document.getElementById('fd-desc').textContent  = d.desc;
+  card.style.display = 'block';
+  card.style.animation = 'none';
+  requestAnimationFrame(() => { card.style.animation = 'fadeUp .25s ease'; });
+}
+
+
+/* ── PANEL INTERACTIVE HIGHLIGHT ── */
+(function() {
+  // Map: box title substring → sp-acc id
+  var SECTION_MAP = {"Render Settings": "render-settings", "Collections to Render": "collections", "Per-Collection Lighting Setup": "lighting", "Output Path": "output"};
+
+  function panelFocus(spId) {
+    // Reset semua bl-box border
+    var boxes = document.querySelectorAll('.bl-box');
+    boxes.forEach(function(b) { b.style.borderColor = ''; b.style.cursor = ''; });
+
+    // Highlight box yang sesuai
+    boxes.forEach(function(b) {
+      var label = b.querySelector('span[style*="color:var(--bl-text)"]') ||
+                  b.querySelector('div > span:last-child') ||
+                  b.querySelector('span:not([style*="muted"])');
+      // cari text di dalam div header bl-box
+      var headerDiv = b.querySelector('div[style*="font-size:10px"]');
+      if (!headerDiv) return;
+      var txt = headerDiv.textContent.trim();
+      for (var key in SECTION_MAP) {
+        if (txt.indexOf(key) !== -1 && SECTION_MAP[key] === spId) {
+          b.style.borderColor = 'rgba(160,213,133,.5)';
+          break;
+        }
+      }
+    });
+
+    // Buka accordion yang sesuai, tutup yang lain
+    document.querySelectorAll('.sp-acc').forEach(function(acc) {
+      acc.classList.remove('open');
+    });
+    var target = document.getElementById('sp-' + spId);
+    if (target) target.classList.add('open');
+  }
+
+  function addBoxClickHandlers() {
+    var boxes = document.querySelectorAll('.bl-box');
+    boxes.forEach(function(b) {
+      var headerDiv = b.querySelector('div[style*="font-size:10px"]');
+      if (!headerDiv) return;
+      var txt = headerDiv.textContent.trim();
+      var matchedSpId = null;
+      for (var key in SECTION_MAP) {
+        if (txt.indexOf(key) !== -1) {
+          matchedSpId = SECTION_MAP[key];
+          break;
+        }
+      }
+      if (!matchedSpId) return;
+      b.style.cursor = 'pointer';
+      b.style.transition = 'border-color .15s';
+      var spId = matchedSpId;
+      b.addEventListener('click', function(e) {
+        // jangan interfere dengan existing onclick handlers
+        panelFocus(spId);
+      });
+    });
+
+    // Juga: klik sp-acc head → highlight bl-box
+    document.querySelectorAll('.sp-acc-head').forEach(function(head) {
+      var acc = head.closest('.sp-acc');
+      if (!acc) return;
+      var spId = acc.id ? acc.id.replace('sp-', '') : null;
+      if (!spId) return;
+      head.addEventListener('click', function() {
+        // highlight bl-box yang sesuai
+        var boxes = document.querySelectorAll('.bl-box');
+        boxes.forEach(function(b) { b.style.borderColor = ''; });
+        boxes.forEach(function(b) {
+          var hd = b.querySelector('div[style*="font-size:10px"]');
+          if (!hd) return;
+          var txt = hd.textContent.trim();
+          for (var key in SECTION_MAP) {
+            if (txt.indexOf(key) !== -1 && SECTION_MAP[key] === spId) {
+              b.style.borderColor = 'rgba(160,213,133,.5)';
+              break;
+            }
+          }
+        });
+      });
+    });
+  }
+
+  // Label interaktif di sim-label
+  function markInteractive() {
+    var simLabel = document.querySelector('.sim-label');
+    if (simLabel && simLabel.textContent.indexOf('interaktif') === -1) {
+      simLabel.innerHTML = simLabel.innerHTML + ' <span style="font-size:9px; color:var(--muted); margin-left:6px;">— interaktif</span>';
+    }
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', function() {
+      addBoxClickHandlers();
+      markInteractive();
+    });
+  } else {
+    addBoxClickHandlers();
+    markInteractive();
+  }
+})();
+
+</script>
+</body>
+</html>
